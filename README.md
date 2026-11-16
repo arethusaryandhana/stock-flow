@@ -11,11 +11,19 @@ data in the `stockflow_db` Docker volume.
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. In the Development environment, API documentation is publicly
-available at `http://localhost:8080/swagger`. Health status at `http://localhost:8080/health`
+Open `http://localhost:5210`. In the Development environment, API documentation is publicly
+available at `http://localhost:42380/swagger`. Health status at `http://localhost:42380/health`
 requires a bearer token in the `Authorization` header.
 
 Demo login: `admin@stockflow.local` / `StockFlow123!`
+
+Set `VITE_API_URL` in `frontend/stockflow-web/.env` to the API URL as seen by the browser,
+including `/api`. For a local override, set it in `frontend/stockflow-web/.env.local`.
+After changing it, restart Vite or rebuild the Docker frontend with
+`docker compose up -d --build stockflow-web`.
+
+To develop the frontend with Vite, start the API with `docker compose up -d stockflow-api`,
+then run `pnpm dev` from `frontend/stockflow-web`. Vite uses port `5210`, which must be free.
 
 ## Current implementation
 

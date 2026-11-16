@@ -38,6 +38,7 @@ coverage/
 # Local environment and development-only configuration
 **/.env
 **/.env.*
+!/frontend/stockflow-web/.env
 !**/.env.example
 !**/.env.sample
 !**/.env.template
