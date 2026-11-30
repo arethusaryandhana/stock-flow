@@ -1,22 +1,35 @@
+import { h } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import Login from '../presentation/Login.vue'
-import Dashboard from '../presentation/Dashboard.vue'
-import Products from '../presentation/Products.vue'
-import StockMovements from '../presentation/StockMovements.vue'
-import StockAdjustments from '../presentation/StockAdjustments.vue'
-import MasterData from '../presentation/MasterData.vue'
-import PurchaseOrders from '../presentation/PurchaseOrders.vue'
-import SalesOrders from '../presentation/SalesOrders.vue'
-import Reports from '../presentation/Reports.vue'
-import Receiving from '../presentation/Receiving.vue'
-import OperationalSuppliers from '../presentation/OperationalSuppliers.vue'
-import AuditHistory from '../presentation/AuditHistory.vue'
-import Settings from '../presentation/Settings.vue'
-import Users from '../presentation/Users.vue'
-import RoleAccess from '../presentation/RoleAccess.vue'
-import AccessHistory from '../presentation/AccessHistory.vue'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../infrastructure/api'
+
+// Lazy-loaded pages keep the initial bundle small; Login stays eager for the first paint.
+const Dashboard = () => import('../presentation/Dashboard.vue')
+const Products = () => import('../presentation/Products.vue')
+const StockMovements = () => import('../presentation/StockMovements.vue')
+const StockAdjustments = () => import('../presentation/StockAdjustments.vue')
+const MasterData = () => import('../presentation/MasterData.vue')
+const PurchaseOrders = () => import('../presentation/PurchaseOrders.vue')
+const SalesOrders = () => import('../presentation/SalesOrders.vue')
+const Reports = () => import('../presentation/Reports.vue')
+const Receiving = () => import('../presentation/Receiving.vue')
+const OperationalSuppliers = () => import('../presentation/OperationalSuppliers.vue')
+const AuditHistory = () => import('../presentation/AuditHistory.vue')
+const Settings = () => import('../presentation/Settings.vue')
+const Users = () => import('../presentation/Users.vue')
+const RoleAccess = () => import('../presentation/RoleAccess.vue')
+const AccessHistory = () => import('../presentation/AccessHistory.vue')
+
+// Rendered with h() because the runtime-only Vue build cannot compile string templates.
+const Forbidden = {
+  render: () => h('div', { class: 'page' }, [
+    h('div', { class: 'surface-card', style: 'padding:2rem' }, [
+      h('h1', 'Akses ditolak'),
+      h('p', 'Role Anda tidak memiliki akses ke halaman ini.'),
+    ]),
+  ]),
+}
 
 const sessionKeys = ['stockflow_authenticated', 'stockflow_name', 'stockflow_email', 'stockflow_role']
 
@@ -44,7 +57,7 @@ const router = createRouter({
     { path: '/admin/access', component: RoleAccess, props: { mode: 'access' }, meta: { auth: true, permission: 'menu.access' } },
     { path: '/admin/access-history', component: AccessHistory, meta: { auth: true, permission: 'menu.access-history' } },
     { path: '/settings', component: Settings, meta: { auth: true, permission: 'menu.settings' } },
-    { path: '/forbidden', component: { template: '<div class="page"><div class="surface-card" style="padding:2rem"><h1>Akses ditolak</h1><p>Role Anda tidak memiliki akses ke halaman ini.</p></div></div>' }, meta: { auth: true } },
+    { path: '/forbidden', component: Forbidden, meta: { auth: true } },
   ],
 })
 

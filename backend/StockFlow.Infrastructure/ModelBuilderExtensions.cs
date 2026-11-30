@@ -75,6 +75,9 @@ internal static class ModelBuilderExtensions
         modelBuilder.Entity<SalesOrder>().HasIndex(entity => new { entity.Status, entity.OrderDate });
         modelBuilder.Entity<SalesOrder>().HasIndex(entity => entity.Number).IsUnique();
         modelBuilder.Entity<GoodsReceipt>().HasIndex(entity => entity.Number).IsUnique();
+        // Keep the plain FK index from InitialCreate: the idempotency index below is partial
+        // (idempotency_key IS NOT NULL), so it does not cover every received_by_id lookup.
+        modelBuilder.Entity<GoodsReceipt>().HasIndex(entity => entity.ReceivedById);
         modelBuilder.Entity<GoodsReceipt>()
             .HasIndex(entity => new { entity.ReceivedById, entity.IdempotencyKey })
             .HasDatabaseName("IX_goods_receipts_received_by_idempotency_key")

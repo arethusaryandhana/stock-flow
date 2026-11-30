@@ -75,7 +75,15 @@ dotnet test backend/StockFlow.sln
 
 ## Production configuration
 
-Production does not auto-migrate or seed demo data. Supply `ConnectionStrings__Database`, a unique
+For a complete server installation with HTTPS, the migration step, the first Admin account, and
+backups, follow [docs/deployment.md](docs/deployment.md) and use `docker-compose.prod.yml`.
+`docker compose up` with the default file is for local demos only.
+
+Production does not auto-migrate or seed demo data. Run migrations with
+`dotnet StockFlow.WebAPI.dll migrate`, which also creates the first Admin from
+`Bootstrap__AdminEmail` and `Bootstrap__AdminPassword` when no active Admin exists. Behind a reverse
+proxy, set `ForwardedHeaders__KnownNetworks` (CIDR list) or `ForwardedHeaders__KnownProxies` so rate
+limiting sees real client addresses. Supply `ConnectionStrings__Database`, a unique
 `Jwt__Key` of at least 32 bytes, an HTTPS `WebOrigin`, a shared `ReportStorage` path, and an optional
 `Notifications__LowStockIntervalMinutes` (default `5`) through deployment
 secrets/environment variables. Password recovery also requires `PasswordReset__Smtp__Host`,

@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -15,7 +16,9 @@ using StockFlow.WebAPI.Endpoints;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 
-var builder = WebApplication.CreateBuilder(args);
+var runMigrationCommand = args.Length > 0 &&
+    string.Equals(args[0], DatabaseMigrator.Command, StringComparison.OrdinalIgnoreCase);
+var builder = WebApplication.CreateBuilder(runMigrationCommand ? args[1..] : args);
 
 RuntimeConfigurationGuard.Validate(builder.Environment, builder.Configuration);
 
@@ -37,6 +40,12 @@ builder.Services.AddStockFlowEndpoints();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks().AddDbContextCheck<StockFlowDbContext>();
+var forwardedHeadersEnabled = ForwardedHeadersSetup.IsEnabled(builder.Configuration);
+if (forwardedHeadersEnabled)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(
+        options => ForwardedHeadersSetup.Configure(options, builder.Configuration));
+}
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -147,6 +156,10 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler
 
 var app = builder.Build();
 
+// Must run first so rate limiting, logging, and request scheme see the real client.
+if (forwardedHeadersEnabled)
+    app.UseForwardedHeaders();
+
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
 
@@ -181,23 +194,16 @@ app.UseAuthorization();
 app.MapStockFlowEndpoints();
 app.MapHealthChecks("/health").RequireAuthorization();
 
-if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+if (runMigrationCommand)
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<StockFlowDbContext>();
-    var passwords = scope.ServiceProvider.GetRequiredService<IPasswordService>();
-
-    // Existing installations keep EF's history table in public. Move it before
-    // MigrateAsync so changing the history schema does not make EF re-run old migrations.
-    await db.Database.ExecuteSqlRawAsync(
-        "CREATE SCHEMA IF NOT EXISTS \"identity\"; " +
-        "ALTER TABLE IF EXISTS \"public\".\"__EFMigrationsHistory\" SET SCHEMA \"identity\";");
-    await db.Database.MigrateAsync();
-    await SeedData.Run(
-        db,
-        passwords,
-        builder.Configuration.GetValue<bool>("SeedData:Demo"));
+    // Controlled release step: `dotnet StockFlow.WebAPI.dll migrate` applies migrations,
+    // reference roles, and the optional first Admin account, then exits without serving HTTP.
+    await DatabaseMigrator.RunAsync(app.Services, builder.Configuration, app.Logger);
+    return;
 }
+
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+    await DatabaseMigrator.RunAsync(app.Services, builder.Configuration, app.Logger);
 
 app.Run();
 

@@ -1,0 +1,97 @@
+# Production stack: HTTPS via Caddy, API and web on one origin, explicit migration step.
+# Usage: cp .env.production.example .env.production  (fill in every value), then
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+name: stockflow
+
+x-backend-env: &backend-env
+  ConnectionStrings__Database: "Host=stockflow-db;Port=5432;Database=${POSTGRES_DB:-stockflow};Username=${POSTGRES_USER:-stockflow};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};Pooling=true"
+  ReportStorage: /app/reports
+
+x-api-env: &api-env
+  <<: *backend-env
+  ASPNETCORE_ENVIRONMENT: Production
+  Jwt__Key: "${JWT_KEY:?set JWT_KEY (min 32 bytes)}"
+  Jwt__LifetimeMinutes: "${JWT_LIFETIME_MINUTES:-480}"
+  WebOrigin: "https://${STOCKFLOW_DOMAIN:?set STOCKFLOW_DOMAIN}"
+  # Trust X-Forwarded-For/Proto only from the Caddy container on this private network.
+  ForwardedHeaders__KnownNetworks: 172.28.0.0/16
+  PasswordReset__Smtp__Host: "${SMTP_HOST:-}"
+  PasswordReset__Smtp__Port: "${SMTP_PORT:-587}"
+  PasswordReset__Smtp__Username: "${SMTP_USERNAME:-}"
+  PasswordReset__Smtp__Password: "${SMTP_PASSWORD:-}"
+  PasswordReset__Smtp__FromAddress: "${SMTP_FROM_ADDRESS:-}"
+
+services:
+  stockflow-db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stockflow}
+      POSTGRES_USER: ${POSTGRES_USER:-stockflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: [stockflow_db:/var/lib/postgresql]
+
+  # One-shot release step: applies migrations and creates the first Admin if none exists.
+  stockflow-migrate:
+    build: { context: ./backend, dockerfile: ../docker/api.Dockerfile }
+    image: stockflow-api:latest
+    command: ["migrate"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      Bootstrap__AdminEmail: "${BOOTSTRAP_ADMIN_EMAIL:-}"
+      Bootstrap__AdminPassword: "${BOOTSTRAP_ADMIN_PASSWORD:-}"
+      Bootstrap__AdminName: "${BOOTSTRAP_ADMIN_NAME:-Administrator}"
+    depends_on:
+      stockflow-db: { condition: service_healthy }
+
+  stockflow-api:
+    image: stockflow-api:latest
+    restart: unless-stopped
+    environment: *api-env
+    volumes: [stockflow_reports:/app/reports:ro]
+    depends_on:
+      stockflow-migrate: { condition: service_completed_successfully }
+
+  stockflow-worker:
+    build: { context: ./backend, dockerfile: ../docker/worker.Dockerfile }
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      DOTNET_ENVIRONMENT: Production
+      Notifications__LowStockIntervalMinutes: "${LOW_STOCK_INTERVAL_MINUTES:-5}"
+    volumes: [stockflow_reports:/app/reports]
+    depends_on:
+      stockflow-migrate: { condition: service_completed_successfully }
+
+  stockflow-web:
+    build:
+      context: ./frontend/stockflow-web
+      dockerfile: ../../docker/web.Dockerfile
+      args: { VITE_API_URL: /api }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      STOCKFLOW_DOMAIN: ${STOCKFLOW_DOMAIN:?set STOCKFLOW_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [stockflow-api, stockflow-web]
+
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 172.28.0.0/16 }]
+
+volumes: { stockflow_db: {}, stockflow_reports: {}, caddy_data: {}, caddy_config: {} }
