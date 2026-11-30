@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -49,15 +48,12 @@ if (forwardedHeadersEnabled)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 10,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
+    options.GlobalLimiter = RateLimitingSetup.CreateGlobalLimiter(builder.Configuration);
+    options.AddPolicy(RateLimitingSetup.AuthPolicy, RateLimitingSetup.AuthPartition);
+    options.OnRejected = (context, _) => new ValueTask(SecurityErrorResponseWriter.WriteAsync(
+        context.HttpContext,
+        StatusCodes.Status429TooManyRequests,
+        "Terlalu banyak permintaan. Silakan coba lagi sebentar lagi."));
 });
 builder.Services.AddCors(options =>
     options.AddPolicy(

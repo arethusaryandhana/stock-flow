@@ -92,6 +92,9 @@ and starts them again.
 - The API trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the private compose network
   (`ForwardedHeaders__KnownNetworks`). Login rate limiting therefore applies per real client IP.
   If you put another load balancer in front of Caddy, add its address range to that setting.
+- Every client IP may make 600 API requests per minute (`RateLimiting__PerClientRequestsPerMinute`
+  on the API to change it), and login and password recovery are limited to 10 per minute. Raise
+  the general limit if many users share one office IP address.
 - Caddy sends HSTS, a Content-Security-Policy, and frame, referrer, and MIME-sniffing protection
   headers. The API and worker containers run as a non-root user.
 - `/health` requires an authenticated request and is not used as a container health check.
