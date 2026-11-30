@@ -28,6 +28,20 @@ public sealed class AuthUseCaseTests
     }
 
     [Fact]
+    public async Task Login_SpendsHashingWorkForUnknownEmail()
+    {
+        var user = CreateUser("OldStockFlow123!");
+        var passwords = new StubPasswordService();
+        var useCase = CreateUseCase(new StubUserRepository(user), user.Id, passwordService: passwords);
+
+        var result = await useCase.LoginAsync(
+            new LoginRequest("nobody@stockflow.local", "whatever"), Client, CancellationToken.None);
+
+        Assert.Equal(401, result.StatusCode);
+        Assert.Equal(1, passwords.DummyVerifyCalls);
+    }
+
+    [Fact]
     public async Task Login_RecordsFailedPasswordAttempts()
     {
         var user = CreateUser("OldStockFlow123!");
@@ -238,10 +252,11 @@ public sealed class AuthUseCaseTests
     private static AuthUseCase CreateUseCase(
         StubUserRepository users,
         Guid currentUserId,
-        StubTokenService? tokenService = null) =>
+        StubTokenService? tokenService = null,
+        StubPasswordService? passwordService = null) =>
         new(
             users,
-            new StubPasswordService(),
+            passwordService ?? new StubPasswordService(),
             tokenService ?? new StubTokenService(),
             new StubResetTokenService(),
             new StubPasswordResetEmailSender(),
@@ -340,6 +355,8 @@ public sealed class AuthUseCaseTests
     {
         public string Hash(string password) => $"hash:{password}";
         public bool Verify(string password, string hash) => hash == $"hash:{password}";
+        public int DummyVerifyCalls { get; private set; }
+        public void VerifyAgainstDummy(string password) => DummyVerifyCalls++;
     }
 
     private sealed class StubTokenService : ITokenService

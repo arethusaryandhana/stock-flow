@@ -37,6 +37,9 @@ public sealed class AuthUseCase(
 
         if (user is null)
         {
+            // Spend the same hashing time as a real check so timing does not reveal
+            // which email addresses have accounts.
+            passwords.VerifyAgainstDummy(request.Password);
             return UseCaseResult<LoginResponse>.Unauthorized(
                 "Email atau kata sandi tidak sesuai.");
         }
@@ -47,6 +50,9 @@ public sealed class AuthUseCase(
 
         // A locked account or client is rejected without verifying the password,
         // so guesses made during the lockout reveal nothing.
+        if (locked)
+            passwords.VerifyAgainstDummy(request.Password);
+
         if (locked || !passwords.Verify(request.Password, user.PasswordHash))
         {
             if (!locked)

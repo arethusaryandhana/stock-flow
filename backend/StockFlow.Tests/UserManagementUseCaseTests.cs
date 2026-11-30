@@ -187,5 +187,6 @@ public sealed class UserManagementUseCaseTests
     {
         public string Hash(string password) => $"hash:{password}";
         public bool Verify(string password, string hash) => hash == $"hash:{password}";
+        public void VerifyAgainstDummy(string password) { }
     }
 }
