@@ -47,8 +47,11 @@ public sealed class UserManagementEndpoints : IEndpoint
         IUserAccessReader access, StockFlowDbContext db,
         HttpContext context, CancellationToken cancellationToken)
     {
-        if (!await ActorCanAssignRoleAsync(request.Role, access, db, context, cancellationToken))
-            return Results.Forbid();
+        // Normalize once so the role that is authorized is exactly the role that is stored.
+        request = request with { Role = RoleAssignmentPolicy.NormalizeRoleName(request.Role) };
+        var denied = await AuthorizeRoleAssignmentAsync(request.Role, access, db, context, cancellationToken);
+        if (denied is not null)
+            return denied;
         return (await useCase.CreateAsync(request, cancellationToken)).ToHttpResult();
     }
 
@@ -59,26 +62,26 @@ public sealed class UserManagementEndpoints : IEndpoint
     {
         var rawActorId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(rawActorId, out var actorId)) return Results.Unauthorized();
+
+        request = request with { Role = RoleAssignmentPolicy.NormalizeRoleName(request.Role) };
         var targetIsAdmin = await db.UsersSet.AsNoTracking()
-            .AnyAsync(user => user.Id == id && user.Role.Name == "Admin", cancellationToken);
-        if ((targetIsAdmin || string.Equals(request.Role?.Trim(), "Admin", StringComparison.Ordinal)) &&
-            !await ActorIsAdminAsync(context, access, cancellationToken))
+            .AnyAsync(user => user.Id == id && user.Role.Name == RoleAssignmentPolicy.AdminRoleName, cancellationToken);
+        if (targetIsAdmin && !await ActorIsAdminAsync(actorId, access, cancellationToken))
             return Results.Forbid();
-        if (!await ActorCanAssignRoleAsync(request.Role, access, db, context, cancellationToken))
-            return Results.Forbid();
+
+        var denied = await AuthorizeRoleAssignmentAsync(request.Role, access, db, context, cancellationToken);
+        if (denied is not null)
+            return denied;
         return (await useCase.UpdateAsync(id, request, actorId, cancellationToken)).ToHttpResult();
     }
 
     private static async Task<bool> ActorIsAdminAsync(
-        HttpContext context, IUserAccessReader access, CancellationToken cancellationToken)
-    {
-        var rawActorId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(rawActorId, out var actorId) &&
-            (await access.GetAsync(actorId, cancellationToken))?.Role == "Admin";
-    }
+        Guid actorId, IUserAccessReader access, CancellationToken cancellationToken) =>
+        (await access.GetAsync(actorId, cancellationToken))?.Role == RoleAssignmentPolicy.AdminRoleName;
 
-    private static async Task<bool> ActorCanAssignRoleAsync(
-        string? roleName,
+    /// <summary>Returns null when allowed, otherwise the error response.</summary>
+    private static async Task<IResult?> AuthorizeRoleAssignmentAsync(
+        string normalizedRoleName,
         IUserAccessReader access,
         StockFlowDbContext db,
         HttpContext context,
@@ -86,19 +89,22 @@ public sealed class UserManagementEndpoints : IEndpoint
     {
         var rawActorId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(rawActorId, out var actorId))
-            return false;
+            return Results.Unauthorized();
 
         var actor = await access.GetAsync(actorId, cancellationToken);
         if (actor is null)
-            return false;
-        if (actor.Role == "Admin")
-            return true;
+            return Results.Forbid();
 
-        var requestedPermissions = await db.Roles.AsNoTracking()
-            .Where(role => role.Name == roleName && role.IsActive)
-            .SelectMany(role => role.Permissions.Select(permission => permission.PermissionCode))
-            .ToListAsync(cancellationToken);
+        // Same lookup as the use case: exact name of an active role.
+        var role = await db.Roles.AsNoTracking()
+            .Where(item => item.Name == normalizedRoleName && item.IsActive)
+            .Select(item => new { Permissions = item.Permissions.Select(permission => permission.PermissionCode).ToList() })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (role is null)
+            return Results.BadRequest(new { message = "Role pengguna tidak valid." });
 
-        return PermissionDelegationPolicy.CanDelegate(actor.Permissions, requestedPermissions);
+        return RoleAssignmentPolicy.CanAssign(actor.Role, actor.Permissions, normalizedRoleName, role.Permissions)
+            ? null
+            : Results.Forbid();
     }
 }
