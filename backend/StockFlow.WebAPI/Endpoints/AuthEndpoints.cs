@@ -79,7 +79,11 @@ public sealed class AuthEndpoints : IEndpoint
         IConfiguration configuration,
         CancellationToken cancellationToken)
     {
-        var result = await useCase.LoginAsync(request, cancellationToken);
+        // RemoteIpAddress is the real client once forwarded headers from a trusted proxy are applied.
+        var result = await useCase.LoginAsync(
+            request,
+            context.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken);
         if (result.StatusCode != StatusCodes.Status200OK || result.Data is null)
             return result.ToHttpResult();
 

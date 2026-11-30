@@ -8,6 +8,9 @@ namespace StockFlow.Tests;
 
 public sealed class AuthUseCaseTests
 {
+    private const string Client = "203.0.113.10";
+    private const string OtherClient = "198.51.100.7";
+
     [Fact]
     public async Task Login_CreatesTokenForValidCredentials()
     {
@@ -17,6 +20,7 @@ public sealed class AuthUseCaseTests
 
         var result = await useCase.LoginAsync(
             new LoginRequest(user.Email, "OldStockFlow123!"),
+            Client,
             CancellationToken.None);
 
         Assert.Equal(200, result.StatusCode);
@@ -32,6 +36,7 @@ public sealed class AuthUseCaseTests
 
         var result = await useCase.LoginAsync(
             new LoginRequest(user.Email, "incorrect"),
+            Client,
             CancellationToken.None);
 
         Assert.Equal(401, result.StatusCode);
@@ -40,22 +45,43 @@ public sealed class AuthUseCaseTests
     }
 
     [Fact]
-    public async Task Login_LocksAccountAfterMaximumFailedAttempts()
+    public async Task Login_LocksOnlyTheFailingClientAfterClientMaximum()
+    {
+        var user = CreateUser("OldStockFlow123!");
+        var users = new StubUserRepository(user);
+        var tokens = new StubTokenService();
+        var useCase = CreateUseCase(users, user.Id, tokens);
+
+        for (var attempt = 0; attempt < LoginSecurityPolicy.ClientMaximumFailedAttempts; attempt++)
+        {
+            var failed = await useCase.LoginAsync(new LoginRequest(user.Email, "incorrect"), Client, CancellationToken.None);
+            Assert.Equal(401, failed.StatusCode);
+        }
+
+        // The attacking client is locked out, even with the right password...
+        var attacker = await useCase.LoginAsync(new LoginRequest(user.Email, "OldStockFlow123!"), Client, CancellationToken.None);
+        Assert.Equal(401, attacker.StatusCode);
+        Assert.Null(user.LoginLockoutEnd);
+
+        // ...but the real owner on another address can still sign in.
+        var owner = await useCase.LoginAsync(new LoginRequest(user.Email, "OldStockFlow123!"), OtherClient, CancellationToken.None);
+        Assert.Equal(200, owner.StatusCode);
+        Assert.Equal(1, tokens.CreateCalls);
+    }
+
+    [Fact]
+    public async Task Login_LocksAccountAfterAccountMaximumAcrossClients()
     {
         var user = CreateUser("OldStockFlow123!");
         var users = new StubUserRepository(user);
         var useCase = CreateUseCase(users, user.Id);
 
-        for (var attempt = 0; attempt < LoginSecurityPolicy.MaximumFailedAttempts; attempt++)
-        {
-            var result = await useCase.LoginAsync(
-                new LoginRequest(user.Email, "incorrect"),
-                CancellationToken.None);
-            Assert.Equal(401, result.StatusCode);
-        }
+        for (var attempt = 0; attempt < LoginSecurityPolicy.AccountMaximumFailedAttempts; attempt++)
+            await useCase.LoginAsync(new LoginRequest(user.Email, "incorrect"), $"10.0.0.{attempt}", CancellationToken.None);
 
-        Assert.Equal(LoginSecurityPolicy.MaximumFailedAttempts, user.FailedLoginAttempts);
         Assert.NotNull(user.LoginLockoutEnd);
+        var result = await useCase.LoginAsync(new LoginRequest(user.Email, "OldStockFlow123!"), OtherClient, CancellationToken.None);
+        Assert.Equal(401, result.StatusCode);
     }
 
     [Fact]
@@ -69,6 +95,7 @@ public sealed class AuthUseCaseTests
 
         var result = await useCase.LoginAsync(
             new LoginRequest(user.Email, "OldStockFlow123!"),
+            Client,
             CancellationToken.None);
 
         Assert.Equal(401, result.StatusCode);
@@ -86,6 +113,7 @@ public sealed class AuthUseCaseTests
 
         var result = await useCase.LoginAsync(
             new LoginRequest(user.Email, "OldStockFlow123!"),
+            Client,
             CancellationToken.None);
 
         Assert.Equal(200, result.StatusCode);
@@ -238,24 +266,35 @@ public sealed class AuthUseCaseTests
         public Task<User?> GetActiveByEmailAsync(string email, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(user.Email == email ? user : null);
 
-        public Task RecordFailedLoginAsync(Guid userId, CancellationToken cancellationToken = default)
+        private readonly Dictionary<string, (int Attempts, DateTime? LockoutEnd)> clients = [];
+
+        public Task<DateTime?> GetClientLockoutEndAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult(clients.TryGetValue(clientKey, out var state) ? state.LockoutEnd : null);
+
+        public Task RecordFailedLoginAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default)
         {
             RecordFailedLoginCalls++;
+            var attempts = clients.TryGetValue(clientKey, out var state) ? state.Attempts + 1 : 1;
+            clients[clientKey] = (attempts, attempts >= LoginSecurityPolicy.ClientMaximumFailedAttempts
+                ? DateTime.UtcNow.Add(LoginSecurityPolicy.LockoutDuration)
+                : null);
+
             if (user.LoginLockoutEnd > DateTime.UtcNow)
                 return Task.CompletedTask;
 
             user.FailedLoginAttempts = user.LoginLockoutEnd is not null
                 ? 1
                 : user.FailedLoginAttempts + 1;
-            user.LoginLockoutEnd = user.FailedLoginAttempts >= LoginSecurityPolicy.MaximumFailedAttempts
+            user.LoginLockoutEnd = user.FailedLoginAttempts >= LoginSecurityPolicy.AccountMaximumFailedAttempts
                 ? DateTime.UtcNow.Add(LoginSecurityPolicy.LockoutDuration)
                 : null;
             return Task.CompletedTask;
         }
 
-        public Task ResetFailedLoginsAsync(Guid userId, CancellationToken cancellationToken = default)
+        public Task ResetFailedLoginsAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default)
         {
             ResetFailedLoginCalls++;
+            clients.Remove(clientKey);
             user.FailedLoginAttempts = 0;
             user.LoginLockoutEnd = null;
             return Task.CompletedTask;

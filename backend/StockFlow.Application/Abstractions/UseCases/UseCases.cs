@@ -7,8 +7,10 @@ public interface IAuthUseCase
     Task<UseCaseResult<SessionResponse>> GetProfileAsync(
         CancellationToken cancellationToken = default);
 
+    /// <param name="clientKey">Identifies the caller for per-client lockout, normally its IP address.</param>
     Task<UseCaseResult<LoginResponse>> LoginAsync(
         LoginRequest request,
+        string? clientKey,
         CancellationToken cancellationToken = default);
 
     Task<UseCaseResult<SessionResponse>> UpdateProfileAsync(

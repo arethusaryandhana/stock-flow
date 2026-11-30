@@ -7,9 +7,11 @@ public interface IUserRepository
 {
     Task<User?> GetActiveByEmailAsync(string email, CancellationToken cancellationToken = default);
 
-    Task RecordFailedLoginAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<DateTime?> GetClientLockoutEndAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default);
 
-    Task ResetFailedLoginsAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task RecordFailedLoginAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default);
+
+    Task ResetFailedLoginsAsync(Guid userId, string clientKey, CancellationToken cancellationToken = default);
 
     Task<User?> GetActiveByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

@@ -25,8 +25,10 @@ public sealed class AuthUseCase(
 
     public async Task<UseCaseResult<LoginResponse>> LoginAsync(
         LoginRequest request,
+        string? clientKey,
         CancellationToken cancellationToken = default)
     {
+        var client = NormalizeClientKey(clientKey);
         var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(email) || email.Length > 254 || string.IsNullOrWhiteSpace(request.Password))
             return UseCaseResult<LoginResponse>.Unauthorized("Email atau kata sandi tidak sesuai.");
@@ -39,19 +41,31 @@ public sealed class AuthUseCase(
                 "Email atau kata sandi tidak sesuai.");
         }
 
-        if (user.LoginLockoutEnd > DateTime.UtcNow || !passwords.Verify(request.Password, user.PasswordHash))
+        var now = DateTime.UtcNow;
+        var locked = user.LoginLockoutEnd > now ||
+            await users.GetClientLockoutEndAsync(user.Id, client, cancellationToken) > now;
+
+        // A locked account or client is rejected without verifying the password,
+        // so guesses made during the lockout reveal nothing.
+        if (locked || !passwords.Verify(request.Password, user.PasswordHash))
         {
-            if (user.LoginLockoutEnd is null || user.LoginLockoutEnd <= DateTime.UtcNow)
-                await users.RecordFailedLoginAsync(user.Id, cancellationToken);
+            if (!locked)
+                await users.RecordFailedLoginAsync(user.Id, client, cancellationToken);
 
             return UseCaseResult<LoginResponse>.Unauthorized(
                 "Email atau kata sandi tidak sesuai.");
         }
 
-        await users.ResetFailedLoginsAsync(user.Id, cancellationToken);
+        await users.ResetFailedLoginsAsync(user.Id, client, cancellationToken);
 
         return UseCaseResult<LoginResponse>.Ok(
             new LoginResponse(tokens.Create(user), user.FullName, user.Email, user.Role.Name));
+    }
+
+    private static string NormalizeClientKey(string? clientKey)
+    {
+        var value = clientKey?.Trim();
+        return string.IsNullOrEmpty(value) ? "unknown" : value.Length > 64 ? value[..64] : value;
     }
 
     public async Task<UseCaseResult<SessionResponse>> UpdateProfileAsync(
