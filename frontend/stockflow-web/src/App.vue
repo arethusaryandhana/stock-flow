@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
       <div class="session-redirect-card">
         <div class="session-redirect-mark" aria-hidden="true">
           <span class="session-redirect-spinner" />
-          <img src="/stockflow-logo.svg?v=20260827" alt="">
+          <img src="/stockflow-logo.svg?v=20261127" alt="">
         </div>
         <strong>{{ t('app.sessionExpiredTitle') }}</strong>
         <p>{{ t('app.sessionExpiredMessage') }}</p>
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
     >
       <div class="sidebar-head">
         <router-link class="brand-lockup" to="/" :aria-label="t('app.brandAria')" @click="closeMobileNav">
-          <img class="brand-logo" src="/stockflow-logo.svg?v=20260827" alt="" aria-hidden="true">
+          <img class="brand-logo" src="/stockflow-logo.svg?v=20261127" alt="" aria-hidden="true">
           <div>
             <strong>StockFlow</strong>
             <span>Inventory OS</span>
@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
             @click="toggleMobileNav"
           >☰</button>
           <router-link class="mobile-brand" to="/" :aria-label="t('app.brandAria')">
-            <img src="/stockflow-logo.svg?v=20260827" alt="" aria-hidden="true">
+            <img src="/stockflow-logo.svg?v=20261127" alt="" aria-hidden="true">
             <strong>StockFlow</strong>
           </router-link>
           <nav class="breadcrumbs" :aria-label="t('app.breadcrumbs')">

@@ -55,7 +55,7 @@ h3 { font-size: .9rem; font-weight: 800; }
 .session-redirect-overlay { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--canvas) 92%, transparent); backdrop-filter: blur(8px); }
 .session-redirect-card { display: flex; width: min(100%, 360px); align-items: center; flex-direction: column; padding: 34px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--surface-raised) 96%, transparent); box-shadow: var(--shadow-md); text-align: center; }
 .session-redirect-mark { position: relative; display: grid; width: 72px; height: 72px; place-items: center; margin-bottom: 22px; }
-.session-redirect-mark img { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 8px 20px rgba(33, 76, 170, .2); }
+.session-redirect-mark img { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 10px 24px -4px rgba(14, 30, 62, .45), 0 0 0 1px rgba(255, 255, 255, .1); }
 .session-redirect-spinner { position: absolute; inset: 0; border: 3px solid #dfe7f8; border-top-color: var(--blue); border-right-color: var(--teal); border-radius: 50%; animation: session-redirect-spin .8s linear infinite; }
 .session-redirect-card strong { color: var(--ink); font-size: .96rem; font-weight: 800; letter-spacing: -.02em; }
 .session-redirect-card p { margin-top: 8px; color: var(--muted); font-size: .72rem; line-height: 1.6; }
@@ -76,7 +76,8 @@ h3 { font-size: .9rem; font-weight: 800; }
 .sidebar-head .brand-lockup { min-width: 0; flex: 1; }
 .brand-lockup strong { display: block; color: #fff; font-size: 1.05rem; font-weight: 800; letter-spacing: -.03em; }
 .brand-lockup span:not(.brand-logo) { display: block; margin-top: 2px; color: #8291a9; font-size: .65rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.brand-logo { display: block; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; box-shadow: 0 6px 16px #07132940; }
+.brand-logo { display: block; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; box-shadow: 0 8px 20px -4px rgba(14, 30, 62, .55), 0 0 0 1px rgba(255, 255, 255, .08); transition: transform .22s cubic-bezier(.2, .85, .25, 1), box-shadow .22s ease; }
+.brand-lockup:hover .brand-logo { transform: translateY(-1px) scale(1.03); box-shadow: 0 12px 24px -4px rgba(14, 30, 62, .65), 0 0 0 1px rgba(147, 197, 253, .28); }
 .sidebar-toggle { position: absolute; top: 28px; right: -13px; z-index: 2; display: grid; width: 26px; height: 26px; padding: 0; place-items: center; border: 1px solid var(--control-border); border-radius: 50%; color: var(--control-text); background: var(--surface-raised); box-shadow: 0 5px 13px #0713292b; transition: color .18s, background .18s, border-color .18s, transform .18s; }
 .sidebar-toggle:hover { border-color: #c9d7f5; color: var(--blue); background: var(--blue-soft); transform: translateX(1px); }
 .sidebar-toggle:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
@@ -123,7 +124,7 @@ h3 { font-size: .9rem; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
 .topbar-left, .topbar-actions, .breadcrumbs, .profile-menu { display: flex; min-width: 0; align-items: center; }
 .mobile-brand { display: none; align-items: center; gap: 8px; }
-.mobile-brand img { display: block; width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 5px 14px #214caa2b; }
+.mobile-brand img { display: block; width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 6px 16px -3px rgba(14, 30, 62, .38), 0 0 0 1px rgba(255, 255, 255, .1); }
 .mobile-brand strong { color: var(--ink); font-size: .8rem; font-weight: 800; letter-spacing: -.025em; }
 .breadcrumbs { gap: 10px; color: #93a0b2; font-size: .72rem; font-weight: 600; }
 .breadcrumbs b { color: #c4ccd7; font-weight: 500; }
@@ -460,7 +461,7 @@ th.purchase-order-expand-cell { z-index: 3; background: var(--surface-subtle); }
 .login-visual::before { right: -165px; bottom: -160px; width: 500px; height: 500px; }
 .login-visual::after { right: -75px; bottom: -75px; width: 315px; height: 315px; }
 .login-brand { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; }
-.login-brand .brand-logo { width: 38px; height: 38px; flex-basis: 38px; border-radius: 11px; }
+.login-brand .brand-logo { width: 38px; height: 38px; flex-basis: 38px; border-radius: 11px; box-shadow: 0 10px 24px -4px rgba(6, 15, 34, .65), 0 0 0 1px rgba(147, 197, 253, .16); }
 .login-brand strong { color: #fff; font-size: 1.1rem; }
 .login-brand small { display: block; margin-top: 2px; color: #8a9ab4; font-size: .6rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .login-copy { position: relative; z-index: 1; max-width: 400px; padding: 54px 0; }

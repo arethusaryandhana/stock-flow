@@ -93,7 +93,7 @@ async function submitReset() {
         <ThemeSwitcher />
         <button class="language-switcher login-language" type="button" :aria-label="language === 'id' ? t('app.switchToEnglish') : t('app.switchToIndonesian')" @click="toggleLanguage"><span :class="{ active: language === 'en' }">EN</span><span :class="{ active: language === 'id' }">ID</span></button>
       </div>
-      <div class="login-brand"><img class="brand-logo" src="/stockflow-logo.svg?v=20260827" alt="" aria-hidden="true"><div><strong>StockFlow</strong><small>Inventory OS</small></div></div>
+      <div class="login-brand"><img class="brand-logo" src="/stockflow-logo.svg?v=20261127" alt="" aria-hidden="true"><div><strong>StockFlow</strong><small>Inventory OS</small></div></div>
       <div class="login-copy"><p class="eyebrow">{{ t('login.operationsEyebrow') }}</p><h2 v-html="t('login.visualTitle')" /><p>{{ t('login.visualDescription') }}</p><div class="login-points"><span>{{ t('login.realTime') }}</span><span>{{ t('login.auditReady') }}</span><span>{{ t('login.multiWorkspace') }}</span></div></div>
       <p class="login-footer">{{ t('login.footer') }}</p>
     </section>
