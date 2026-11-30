@@ -20,6 +20,8 @@ var runMigrationCommand = args.Length > 0 &&
 var builder = WebApplication.CreateBuilder(runMigrationCommand ? args[1..] : args);
 
 RuntimeConfigurationGuard.Validate(builder.Environment, builder.Configuration);
+// Fail at startup, not on the first login, when the cookie SameSite setting is invalid.
+SessionCookie.GetSameSite(builder.Configuration);
 
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)

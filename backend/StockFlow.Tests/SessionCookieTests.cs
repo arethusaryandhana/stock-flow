@@ -21,12 +21,36 @@ public sealed class SessionCookieTests
 
         Assert.True(session.HttpOnly);
         Assert.True(session.Secure);
-        Assert.Equal(SameSiteMode.None, session.SameSite);
+        Assert.Equal(SameSiteMode.Strict, session.SameSite);
         Assert.Equal("/api", session.Path);
         Assert.Null(session.MaxAge);
         Assert.Equal(TimeSpan.FromMinutes(45), remembered.MaxAge);
         Assert.NotNull(remembered.Expires);
     }
+}
+
+public sealed class SessionCookieSameSiteTests
+{
+    [Theory]
+    [InlineData(null, SameSiteMode.Strict)]
+    [InlineData("Strict", SameSiteMode.Strict)]
+    [InlineData("lax", SameSiteMode.Lax)]
+    [InlineData(" None ", SameSiteMode.None)]
+    public void SameSite_defaults_to_strict_and_can_be_configured(string? value, SameSiteMode expected)
+    {
+        Assert.Equal(expected, SessionCookie.GetSameSite(Build(value)));
+    }
+
+    [Fact]
+    public void SameSite_rejects_unknown_values()
+    {
+        Assert.Throws<InvalidOperationException>(() => SessionCookie.GetSameSite(Build("sometimes")));
+    }
+
+    private static IConfiguration Build(string? value) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [SessionCookie.SameSiteKey] = value })
+            .Build();
 }
 
 public sealed class MutationOriginPolicyTests

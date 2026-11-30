@@ -12,7 +12,8 @@ movement, and product balance atomically. Database check constraints provide a f
 negative balances and invalid quantities.
 
 Protected API requests accept bearer JWTs for service clients. The web client receives its JWT only
-in a secure, HttpOnly, SameSite=None cookie scoped to `/api`; it never reads or stores the token in
+in a secure, HttpOnly, SameSite=Strict cookie scoped to `/api` (set `SessionCookie:SameSite` to `None`
+only when the web client runs on a different site than the API); it never reads or stores the token in
 JavaScript storage. "Remember me" makes the cookie persistent for the token lifetime; otherwise it
 is a browser-session cookie. Cookie-authenticated mutations require an `Origin` header from the
 configured web origin or the API's own origin; requests from other origins are rejected. Each JWT
