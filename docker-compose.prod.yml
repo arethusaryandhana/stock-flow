@@ -3,8 +3,10 @@
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 name: stockflow
 
+# The API and worker connect as stockflow_app (data access only). Schema changes run as
+# stockflow_migrator in the migrate step. Both roles are created by deploy/postgres-init.
 x-backend-env: &backend-env
-  ConnectionStrings__Database: "Host=stockflow-db;Port=5432;Database=${POSTGRES_DB:-stockflow};Username=${POSTGRES_USER:-stockflow};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};Pooling=true"
+  ConnectionStrings__Database: "Host=stockflow-db;Port=5432;Database=${POSTGRES_DB:-stockflow};Username=stockflow_app;Password=${STOCKFLOW_APP_PASSWORD:?set STOCKFLOW_APP_PASSWORD};Pooling=true"
   ReportStorage: /app/reports
 
 x-api-env: &api-env
@@ -27,14 +29,18 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-stockflow}
-      POSTGRES_USER: ${POSTGRES_USER:-stockflow}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      STOCKFLOW_MIGRATOR_PASSWORD: ${STOCKFLOW_MIGRATOR_PASSWORD:?set STOCKFLOW_MIGRATOR_PASSWORD}
+      STOCKFLOW_APP_PASSWORD: ${STOCKFLOW_APP_PASSWORD:?set STOCKFLOW_APP_PASSWORD}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
-    volumes: [stockflow_db:/var/lib/postgresql]
+    volumes:
+      - stockflow_db:/var/lib/postgresql
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
 
   # One-shot release step: applies migrations and creates the first Admin if none exists.
   stockflow-migrate:
@@ -44,6 +50,7 @@ services:
     restart: "no"
     environment:
       <<: *api-env
+      ConnectionStrings__Database: "Host=stockflow-db;Port=5432;Database=${POSTGRES_DB:-stockflow};Username=stockflow_migrator;Password=${STOCKFLOW_MIGRATOR_PASSWORD:?set STOCKFLOW_MIGRATOR_PASSWORD};Pooling=false"
       Bootstrap__AdminEmail: "${BOOTSTRAP_ADMIN_EMAIL:-}"
       Bootstrap__AdminPassword: "${BOOTSTRAP_ADMIN_PASSWORD:-}"
       Bootstrap__AdminName: "${BOOTSTRAP_ADMIN_NAME:-Administrator}"

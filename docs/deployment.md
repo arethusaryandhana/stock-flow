@@ -21,7 +21,8 @@ credentials, and Swagger. Do not expose it to the internet.
 
    ```sh
    cp .env.production.example .env.production
-   openssl rand -hex 32      # use for POSTGRES_PASSWORD
+   openssl rand -hex 32      # run three times: POSTGRES_PASSWORD,
+                             # STOCKFLOW_MIGRATOR_PASSWORD, STOCKFLOW_APP_PASSWORD
    openssl rand -base64 48   # use for JWT_KEY
    ```
 
@@ -81,6 +82,11 @@ and starts them again.
 
 ## Security notes
 
+- StockFlow never connects as the PostgreSQL superuser. The API and worker use
+  `stockflow_app`, which can only read and write rows. Schema changes run as
+  `stockflow_migrator` in the migrate step. Both roles are created by
+  `deploy/postgres-init/01-stockflow-roles.sh` when the database volume is first initialized;
+  changing their passwords later requires `ALTER ROLE ... PASSWORD` inside PostgreSQL.
 - Secrets are read only from `.env.production`, which git ignores. Use a unique `JWT_KEY` for
   every installation. Changing it signs out every user.
 - The API trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the private compose network

@@ -79,8 +79,12 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-placeholder
           JWT_KEY: ci-placeholder-key-with-at-least-32-bytes
+          STOCKFLOW_MIGRATOR_PASSWORD: ci-placeholder-migrator
+          STOCKFLOW_APP_PASSWORD: ci-placeholder-app
       - name: Build production images
         run: docker compose -f docker-compose.prod.yml --env-file .env.production.example build
         env:
           POSTGRES_PASSWORD: ci-placeholder
           JWT_KEY: ci-placeholder-key-with-at-least-32-bytes
+          STOCKFLOW_MIGRATOR_PASSWORD: ci-placeholder-migrator
+          STOCKFLOW_APP_PASSWORD: ci-placeholder-app
