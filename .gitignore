@@ -43,6 +43,7 @@ coverage/
 !**/.env.sample
 !**/.env.template
 !/.env.production.example
+!/.env.demo.example
 **/appsettings.Development.json
 !backend/StockFlow.WebAPI/appsettings.Development.json
 

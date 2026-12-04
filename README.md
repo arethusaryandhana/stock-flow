@@ -15,7 +15,11 @@ Open `http://localhost:5210`. In the Development environment, API documentation 
 available at `http://localhost:42380/swagger`. Health status at `http://localhost:42380/health`
 requires a bearer token in the `Authorization` header.
 
-Demo login: `admin@stockflow.local` / `StockFlow123!`
+Demo login: `admin@stockflow.local` / `StockFlow123!`. The sample business also has
+`manager@stockflow.local` and `staff@stockflow.local` with the same password.
+
+To host a public demo for prospects, with sample data, locked demo accounts, and an hourly reset,
+see [docs/demo.md](docs/demo.md).
 
 Set `VITE_API_URL` in `frontend/stockflow-web/.env` to the API URL as seen by the browser,
 including `/api`. For a local override, set it in `frontend/stockflow-web/.env.local`.

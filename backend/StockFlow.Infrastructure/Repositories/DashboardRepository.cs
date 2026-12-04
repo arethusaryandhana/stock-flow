@@ -43,4 +43,34 @@ public sealed class DashboardRepository(StockFlowDbContext db) : IDashboardRepos
             outOfStock,
             totalUnits);
     }
+
+    public async Task<IReadOnlyList<DashboardActivityDayResponse>> GetDailyMovementTotalsAsync(
+        DateTime fromUtc,
+        string ianaTimeZone,
+        CancellationToken cancellationToken = default)
+    {
+        var days = await db.StockMovements
+            .AsNoTracking()
+            .Where(movement => movement.CreatedAt >= fromUtc)
+            // Npgsql translates this to "created_at AT TIME ZONE @zone", so days follow the viewer's calendar.
+            .GroupBy(movement => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(movement.CreatedAt, ianaTimeZone).Date)
+            .Select(day => new
+            {
+                Date = day.Key,
+                Inbound = day.Sum(movement =>
+                    movement.Type == StockMovementType.GoodsReceipt || movement.Type == StockMovementType.AdjustmentIn
+                        ? movement.Quantity
+                        : 0),
+                Outbound = day.Sum(movement =>
+                    movement.Type == StockMovementType.Sale || movement.Type == StockMovementType.AdjustmentOut
+                        ? movement.Quantity
+                        : 0)
+            })
+            .ToListAsync(cancellationToken);
+
+        return days
+            .Select(day => new DashboardActivityDayResponse(DateOnly.FromDateTime(day.Date), day.Inbound, day.Outbound))
+            .ToArray();
+    }
+
 }
