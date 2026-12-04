@@ -10,6 +10,7 @@ import { visibleMenuGroups } from './accessPolicy'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
 import NotificationCenter from './components/NotificationCenter.vue'
+import { demoMode } from './demoMode'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -450,12 +451,13 @@ onBeforeUnmount(() => {
             </button>
             <div v-if="profileOpen" class="profile-dropdown">
               <div class="profile-dropdown-meta"><span class="profile-dropdown-label">{{ t('app.signedInAs') }}</span><strong>{{ auth.name || t('app.defaultName') }}</strong><small>{{ auth.role || t('app.defaultRole') }}</small></div>
-              <button class="profile-action" type="button" @click="openChangePassword"><svg class="profile-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg> {{ t('app.changePassword') }}</button>
+              <button v-if="!demoMode" class="profile-action" type="button" @click="openChangePassword"><svg class="profile-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg> {{ t('app.changePassword') }}</button>
               <button class="profile-logout" type="button" @click="logout"><span>↪</span> {{ t('app.logout') }}</button>
             </div>
           </div>
         </div>
       </header>
+      <p v-if="demoMode" class="demo-banner" role="note">{{ t('app.demoBanner') }}</p>
 
       <router-view />
     </div>
