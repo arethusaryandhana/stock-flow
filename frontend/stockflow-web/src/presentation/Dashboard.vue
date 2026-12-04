@@ -4,6 +4,7 @@ import { api } from '../infrastructure/api'
 import type { PagedResponse } from '../infrastructure/api'
 import { useI18n } from '../i18n'
 import { useDisplayPreferences } from '../preferences'
+import { useAuthStore } from '../stores/auth'
 import PaginationControls from '../components/PaginationControls.vue'
 
 type DashboardData = {
@@ -18,10 +19,14 @@ type DashboardData = {
 type LowStockProduct = { id: string; sku: string; name: string; category: string; stockOnHand: number; reorderLevel: number; unit: string }
 type Movement = { id: string; productName: string; productSku: string; unit: string; type: string; quantity: number; reason: string | null; createdAt: string }
 type MovementPageResponse = PagedResponse<Movement> & { summary: { todayCount: number; inboundQuantity: number; outboundQuantity: number } }
+type ActivityDay = { date: string; inbound: number; outbound: number }
+type ActivityResponse = { timeZone: string; from: string; to: string; days: ActivityDay[] }
 
 const displayPreferences = useDisplayPreferences()
 const data = ref<DashboardData>({ products: 0, lowStock: 0, purchases: 0, salesToday: 0, healthyProducts: 0, outOfStockProducts: 0, totalUnits: 0 })
 const movements = ref<Movement[]>([])
+const activity = ref<ActivityResponse | null>(null)
+const auth = useAuthStore()
 const attention = ref<LowStockProduct[]>([])
 const loading = ref(true)
 const attentionLoading = ref(true)
@@ -46,21 +51,35 @@ const healthGradient = computed(() => {
   const low = lowStock.value / total * 100
   return `conic-gradient(#129a88 0 ${healthy}%, #f2b258 ${healthy}% ${healthy + low}%, #dd6c76 ${healthy + low}% 100%)`
 })
-const chartBars = computed(() => {
-  const buckets = Array.from({ length: 12 }, () => ({ inbound: 0, outbound: 0 }))
-  const now = Date.now()
-  movements.value.forEach((movement) => {
-    const age = Math.max(0, now - new Date(movement.createdAt).getTime())
-    const bucket = Math.min(11, Math.floor(age / (30 * 24 * 60 * 60 * 1000) * 12))
-    if (isInbound(movement)) buckets[11 - bucket].inbound += movement.quantity
-    else buckets[11 - bucket].outbound += movement.quantity
-  })
-  const max = Math.max(...buckets.flatMap((bucket) => [bucket.inbound, bucket.outbound]), 1)
-  return buckets.map((bucket) => ({ inbound: Math.round(bucket.inbound / max * 72), outbound: Math.round(bucket.outbound / max * 50) }))
+// A calendar day from the API, placed at noon UTC so formatting in any viewer zone keeps the same date.
+const calendarDay = (value: string) => new Date(`${value}T12:00:00Z`)
+const chartMax = computed(() => {
+  const largest = Math.max(0, ...(activity.value?.days ?? []).map((day) => day.inbound + day.outbound))
+  if (largest <= 0) return 4
+  const magnitude = 10 ** Math.floor(Math.log10(largest))
+  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * magnitude).find((candidate) => candidate * 4 >= largest) ?? 10 * magnitude
+  return step * 4
 })
-const chartLabels = ['01', '03', '05', '07', '09', '11', '13', '15', '17', '19', '21', '23']
+const chartTicks = computed(() => [4, 3, 2, 1, 0].map((part) => displayPreferences.formatNumber(chartMax.value * part / 4, { maximumFractionDigits: 0 })))
+const chartBars = computed(() => (activity.value?.days ?? []).map((day, index, days) => ({
+  date: day.date,
+  // Percent of the plot height; inbound and outbound share one scale so equal quantities look equal.
+  inbound: day.inbound / chartMax.value * 100,
+  outbound: day.outbound / chartMax.value * 100,
+  // Label every fifth day counting back from today, so today always carries a label.
+  label: (days.length - 1 - index) % 5 === 0 ? day.date.slice(8, 10) : '',
+  title: `${displayPreferences.formatDate(calendarDay(day.date))} · ${t('dashboard.inbound')} ${displayPreferences.formatNumber(day.inbound)} · ${t('dashboard.outbound')} ${displayPreferences.formatNumber(day.outbound)}`,
+})))
+const hasActivity = computed(() => (activity.value?.days ?? []).some((day) => day.inbound > 0 || day.outbound > 0))
+const periodLabel = computed(() => activity.value
+  ? `${displayPreferences.formatDate(calendarDay(activity.value.from), { includeYear: false })} – ${displayPreferences.formatDate(calendarDay(activity.value.to))}`
+  : '—')
+const greeting = computed(() => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: displayPreferences.resolvedTimeZone.value }).format(new Date()))
+  const key = hour < 11 ? 'dashboard.greetingMorning' : hour < 15 ? 'dashboard.greetingAfternoon' : hour < 18 ? 'dashboard.greetingEvening' : 'dashboard.greetingNight'
+  return t(key, { name: auth.name.split(' ')[0] || t('app.defaultName') })
+})
 const latestMovements = computed(() => movements.value.slice(0, 4))
-const isInbound = (movement: Movement) => movement.type === 'GoodsReceipt' || movement.type === 'AdjustmentIn'
 
 async function loadAttention() {
   attentionLoading.value = true
@@ -85,14 +104,16 @@ function changeAttentionPageSize(nextPageSize: number) {
 async function load() {
   loading.value = true
   error.value = ''
-  const [dashboardResult, movementsResult, attentionResult] = await Promise.allSettled([
+  const [dashboardResult, movementsResult, attentionResult, activityResult] = await Promise.allSettled([
     api.get<DashboardData>('/dashboard'),
-    api.get<MovementPageResponse>('/stock-movements', { params: { page: 1, pageSize: 100, periodDays: 30 } }),
+    api.get<MovementPageResponse>('/stock-movements', { params: { page: 1, pageSize: 4, periodDays: 30 } }),
     api.get<PagedResponse<LowStockProduct>>('/products', { params: { page: 1, pageSize: attentionPageSize.value, status: 'attention' } }),
+    api.get<ActivityResponse>('/dashboard/activity', { params: { timeZone: displayPreferences.resolvedTimeZone.value } }),
   ])
   if (dashboardResult.status === 'fulfilled') data.value = dashboardResult.value.data
   else error.value = (dashboardResult.reason as Error)?.message || t('dashboard.loadError')
   if (movementsResult.status === 'fulfilled') movements.value = movementsResult.value.data.items
+  if (activityResult.status === 'fulfilled') activity.value = activityResult.value.data
   if (attentionResult.status === 'fulfilled') {
     attention.value = attentionResult.value.data.items
     attentionPage.value = attentionResult.value.data.page
@@ -118,11 +139,11 @@ onMounted(load)
     <div class="page-heading page-heading-dashboard">
       <div>
         <p class="eyebrow">{{ t('dashboard.eyebrow') }}</p>
-        <h1>{{ t('dashboard.greeting') }} <span aria-hidden="true">👋</span></h1>
+        <h1>{{ greeting }} <span aria-hidden="true">👋</span></h1>
         <p class="subtitle">{{ t('dashboard.subtitle') }}</p>
       </div>
       <div class="header-actions">
-        <div class="date-control" :aria-label="t('dashboard.dateAria')"><span class="date-icon" aria-hidden="true">◷</span> {{ t('dashboard.date') }} <span class="chevron-icon" aria-hidden="true" /></div>
+        <div class="date-control" :aria-label="t('dashboard.dateAria', { period: periodLabel })"><span class="date-icon" aria-hidden="true">◷</span> {{ periodLabel }}</div>
       </div>
     </div>
 
@@ -159,10 +180,10 @@ onMounted(load)
           <span class="dashboard-link-arrow" aria-hidden="true">↗</span>
         </div>
         <div class="chart-area">
-          <div class="chart-y"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
-          <div class="chart">
-            <div v-for="(bar, index) in chartBars" :key="chartLabels[index]" class="chart-bar"><span :style="{ height: `${bar.outbound}px` }" /><span :style="{ height: `${bar.inbound}px` }" /><label>{{ chartLabels[index] }}</label></div>
-            <div v-if="!movements.length && !loading" class="chart-empty">{{ t('dashboard.noTransactions') }}</div>
+          <div class="chart-y" aria-hidden="true"><span v-for="tick in chartTicks" :key="tick">{{ tick }}</span></div>
+          <div class="chart chart-daily">
+            <div v-for="bar in chartBars" :key="bar.date" class="chart-bar" :title="bar.title"><span :style="{ height: `${bar.outbound}%` }" /><span :style="{ height: `${bar.inbound}%` }" /><label v-if="bar.label">{{ bar.label }}</label></div>
+            <div v-if="!hasActivity && !loading" class="chart-empty">{{ t('dashboard.noTransactions') }}</div>
           </div>
         </div>
         <div class="chart-legend"><span class="legend-item"><i class="legend-dot strong" /> {{ t('dashboard.inbound') }}</span><span class="legend-item"><i class="legend-dot" /> {{ t('dashboard.outbound') }}</span></div>

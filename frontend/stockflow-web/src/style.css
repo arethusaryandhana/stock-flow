@@ -239,6 +239,10 @@ kbd { padding: 3px 5px; border: 1px solid var(--control-border); border-radius: 
 .chart-bar span { display: block; width: 100%; border-radius: 4px 4px 2px 2px; background: #bad0ff; }
 .chart-bar span:last-child { background: var(--blue); }
 .chart-bar label { position: absolute; bottom: -19px; left: 50%; color: #99a5b5; font-family: 'DM Mono', monospace; font-size: .53rem; font-weight: 400; transform: translateX(-50%); }
+.chart-daily { gap: 3px; }
+.chart-daily { align-items: stretch; }
+.chart-daily .chart-bar { width: auto; min-width: 3px; flex: 1; gap: 0; }
+.chart-daily .chart-bar span { flex: none; min-height: 0; border-radius: 2px; }
 .chart-legend { display: flex; gap: 12px; margin: -5px 19px 16px; color: var(--muted); font-size: .6rem; }
 .legend-item { display: flex; align-items: center; gap: 5px; }
 .legend-dot { width: 6px; height: 6px; border-radius: 2px; background: #bad0ff; }
