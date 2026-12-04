@@ -185,6 +185,22 @@ app.Use(async (context, next) =>
 
     await next();
 });
+if (DemoMode.IsEnabled(builder.Configuration))
+{
+    app.Use(async (context, next) =>
+    {
+        if (DemoMode.IsBlocked(context.Request.Method, context.Request.Path))
+        {
+            await SecurityErrorResponseWriter.WriteAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                DemoMode.BlockedMessage);
+            return;
+        }
+
+        await next();
+    });
+}
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

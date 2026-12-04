@@ -8,10 +8,12 @@ public static class RuntimeConfigurationGuard
         var exposeResetToken = configuration.GetValue<bool>("PasswordReset:ExposeResetToken");
         var applyMigrations = configuration.GetValue<bool>("Database:ApplyMigrations");
 
-        if (!environment.IsDevelopment() && seedDemo)
+        // A public demo runs with production settings, so demo data is also allowed there, but only
+        // together with Demo:Enabled, which locks the shared demo accounts against takeover.
+        if (!environment.IsDevelopment() && seedDemo && !DemoMode.IsEnabled(configuration))
         {
             throw new InvalidOperationException(
-                "SeedData:Demo hanya boleh diaktifkan di environment Development.");
+                "SeedData:Demo hanya boleh diaktifkan di environment Development atau bersama Demo:Enabled.");
         }
 
         if (!environment.IsDevelopment() && exposeResetToken)
