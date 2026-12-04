@@ -37,6 +37,15 @@ public interface IUserRepository
 public interface IDashboardRepository
 {
     Task<DashboardResponse> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Inbound and outbound quantities per calendar day in <paramref name="ianaTimeZone"/>, for movements
+    /// at or after <paramref name="fromUtc"/>. Days without movements are left out.
+    /// </summary>
+    Task<IReadOnlyList<DashboardActivityDayResponse>> GetDailyMovementTotalsAsync(
+        DateTime fromUtc,
+        string ianaTimeZone,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IProductRepository

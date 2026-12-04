@@ -19,6 +19,16 @@ public sealed record DashboardResponse(
     int OutOfStockProducts,
     decimal TotalUnits);
 
+/// <summary>Stock moved in and out on one calendar day of the requested time zone.</summary>
+public sealed record DashboardActivityDayResponse(DateOnly Date, decimal Inbound, decimal Outbound);
+
+/// <summary>One entry per day from <paramref name="From"/> to <paramref name="To"/>, days without movements included.</summary>
+public sealed record DashboardActivityResponse(
+    string TimeZone,
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<DashboardActivityDayResponse> Days);
+
 public sealed record LowStockProductResponse(
     Guid Id,
     string Sku,

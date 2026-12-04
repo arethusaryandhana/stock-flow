@@ -37,6 +37,10 @@ public interface IAuthUseCase
 public interface IDashboardUseCase
 {
     Task<DashboardResponse> GetAsync(CancellationToken cancellationToken = default);
+
+    Task<DashboardActivityResponse> GetActivityAsync(
+        string? timeZone,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IProductUseCase
